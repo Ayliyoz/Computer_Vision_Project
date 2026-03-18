@@ -3,3 +3,4 @@ __pycache__/*
 archive/*
 archive.zip
 dataset/*
+.idea/*
