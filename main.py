@@ -1,3 +1,5 @@
+import os
+
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -5,14 +7,35 @@ from torchvision import datasets, transforms
 from torch.utils.data import DataLoader, Subset
 import numpy as np
 from math import floor
+import re
 from cnn_classifier import CNNClassifier, train, validate
 
 # TODO:
-# import databse
+# import database
+# one datapoint is X images
+# load every 10th image of datapoint
+# make a mosaic of every 10th image
+# training and eval: stratified kfold
 
 EPOCHS = 10
 image_load_amount: int = 1000
 TRAIN_TEST_PERCENT: int = 10  # value between 0 - 100 (%)
+
+def load_labels():
+    datapoints = os.listdir(os.path.join("dataset", "Meta"))
+    datapoints.sort()
+    for datapoint in datapoints:
+        with open(os.path.join("dataset", "Meta", datapoint, "info.txt")) as info:
+            total_text = info.read()
+            regex = r'\nDEFECTS\[2\]=([0-9]{1})\n'
+            search = re.search(regex, total_text)
+            if search is None:
+                print("SOMETHING'S FUCKED")
+                exit()
+            label = search.group(1)
+            print(f"Datapoint: {datapoint} has label: {label}")
+
+
 
 if __name__ == '__main__':
     transform = transforms.Compose([
@@ -22,20 +45,8 @@ if __name__ == '__main__':
                             [0.5, 0.5, 0.5])  # what does this do???
     ])
 
-    # train_dataset = datasets.ImageFolder(root='data/train', transform=transform)  # change paths later
-    # val_dataset = datasets.ImageFolder(root='data/val', transform=transform)
-
-    full_dataset = datasets.ImageFolder(root='data/train', transform=transform)
-    indices = np.random.choice(len(full_dataset), image_load_amount, replace=False)
-    subset_dataset = Subset(full_dataset, indices)
-
-    test_indices = np.random.choice(len(subset_dataset), floor(len(subset_dataset) * 100 / TRAIN_TEST_PERCENT), replace=False)
-    all_indices = set(range(len(full_dataset)))
-    test_indices = set(test_indices)
-    train_indices = list(all_indices - test_indices)
-
-    train_dataset = Subset(full_dataset, train_indices)
-    test_dataset = Subset(full_dataset, test_indices)
+    labels = load_labels()
+    exit()
 
     train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True)
     val_loader = DataLoader(test_dataset, batch_size=32, shuffle=False)
