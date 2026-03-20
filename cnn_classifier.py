@@ -1,8 +1,10 @@
 import torch.nn as nn
+from torch import no_grad, cuda
+from torch import device as torchdevice
 
 class CNNClassifier(nn.Module):
     def __init__(self):
-        super(BinaryCNN, self).__init__()
+        super(CNNClassifier, self).__init__()
 
         self.features = nn.Sequential(
             nn.Conv2d(3, 32, kernel_size=3, padding=1),
@@ -36,6 +38,7 @@ class CNNClassifier(nn.Module):
 def train(model, loader, criterion, optimizer):
     model.train()
     running_loss = 0.0
+    device = torchdevice("cuda" if cuda.is_available() else "cpu")
 
     for images, labels in loader:
         images = images.to(device)
@@ -57,8 +60,9 @@ def validate(model, loader, criterion):
     running_loss = 0.0
     correct = 0
     total = 0
+    device = torchdevice("cuda" if cuda.is_available() else "cpu")
 
-    with torch.no_grad():
+    with no_grad():
         for images, labels in loader:
             images = images.to(device)
             labels = labels.float().unsqueeze(1).to(device)
