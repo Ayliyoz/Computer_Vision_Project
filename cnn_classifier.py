@@ -9,20 +9,20 @@ class CNNClassifier(nn.Module):
         self.features = nn.Sequential(
             nn.Conv2d(3, 32, kernel_size=3, padding=1),
             nn.ReLU(),
-            nn.MaxPool2d(2),  # 224 -> 112
+            nn.MaxPool2d(2),  # 400 -> 200
 
             nn.Conv2d(32, 64, kernel_size=3, padding=1),
             nn.ReLU(),
-            nn.MaxPool2d(2),  # 112 -> 56
+            nn.MaxPool2d(2),  # 200 -> 100
 
             nn.Conv2d(64, 128, kernel_size=3, padding=1),
             nn.ReLU(),
-            nn.MaxPool2d(2),  # 56 -> 28
+            nn.MaxPool2d(2),  # 100 -> 50
         )
 
         self.classifier = nn.Sequential(
             nn.Flatten(),
-            nn.Linear(128 * 28 * 28, 256),
+            nn.Linear(128*50*50, 256),
             nn.ReLU(),
             nn.Dropout(0.5),
             nn.Linear(256, 1),   # Binary output
@@ -39,6 +39,7 @@ def train(model, loader, criterion, optimizer):
     model.train()
     running_loss = 0.0
     device = torchdevice("cuda" if cuda.is_available() else "cpu")
+    device = "cpu"
 
     for images, labels in loader:
         images = images.to(device)
@@ -61,6 +62,7 @@ def validate(model, loader, criterion):
     correct = 0
     total = 0
     device = torchdevice("cuda" if cuda.is_available() else "cpu")
+    device = "cpu"
 
     with no_grad():
         for images, labels in loader:

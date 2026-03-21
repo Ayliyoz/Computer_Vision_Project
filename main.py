@@ -10,17 +10,13 @@ from math import floor
 import re
 from cnn_classifier import CNNClassifier, train, validate
 from sklearn.model_selection import StratifiedKFold
+from datetime import datetime
 
 # TODO:
-# import database
-# one datapoint is X images
-# load every 10th image of datapoint
-# make a mosaic of every 10th image
-# training and eval: stratified kfold
 
-EPOCHS = 10
-image_load_amount: int = 1000
-TRAIN_TEST_PERCENT: int = 10  # value between 0 - 100 (%)
+# EPOCHS = 10
+# image_load_amount: int = 1000
+# TRAIN_TEST_PERCENT: int = 10  # value between 0 - 100 (%)
 
 def load_labels():
     labels = {}
@@ -57,9 +53,9 @@ if __name__ == '__main__':
     dataset = DataHolder(image_dir=os.path.join("archive", "fruits"),
                          label_map=labels,
                          transform=transform)
-    # data_loader = DataLoader(dataset, batch_size=32, shuffle=True)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = "cpu"
     model = CNNClassifier().to(device)
 
     criterion = nn.BCELoss()
@@ -67,16 +63,12 @@ if __name__ == '__main__':
 
     X = list(labels.keys())
     y = list(labels.values())
-    # image_paths = os.listdir(os.path.join("archive", "fruits"))  # must match dataset order
-    # image_paths.sort()
-    # y = [labels[os.path.basename(path)] for path in image_paths]
 
     skf = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
-
     for fold, (train_idx, val_idx) in enumerate(skf.split(X=X, y=y)):
         print(f"Fold {fold}")
-        print(f"Train indexes: {train_idx}")
-        print(f"Test indexes: {val_idx}")
+        # print(f"Train indexes: {train_idx}")
+        # print(f"Test indexes: {val_idx}")
 
         train_dataset = Subset(dataset, train_idx)
         val_dataset = Subset(dataset, val_idx)
@@ -84,10 +76,13 @@ if __name__ == '__main__':
         train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True)
         eval_loader = DataLoader(val_dataset, batch_size=32, shuffle=False)
 
-    # for epoch in range(EPOCHS):
         train_loss = train(model, train_loader, criterion, optimizer)
         val_loss, val_acc = validate(model, eval_loader, criterion)
 
-    #     print(f"Epoch {epoch+1}/{EPOCHS}")
         print(f"Train Loss: {train_loss:.4f}")
         print(f"Val Loss: {val_loss:.4f}, Val Accuracy: {val_acc:.4f}")
+        with open("results.txt", "a") as output:
+            output.write(f"Time: {datetime.now()}\n")
+            output.write(f"Fold: {fold}\n")
+            output.write(f"Train Loss: {train_loss:.4f}\n")
+            output.write(f"Val Loss: {val_loss:.4f}, Val Accuracy: {val_acc:.4f}\n")
