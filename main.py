@@ -13,11 +13,11 @@ from sklearn.model_selection import StratifiedKFold
 from datetime import datetime
 from collections import Counter
 
-# TODO:
-
-# EPOCHS = 10
-# image_load_amount: int = 1000
-# TRAIN_TEST_PERCENT: int = 10  # value between 0 - 100 (%)
+# --- Sterowanie treningiem (k-fold + epoki) ---
+# Liczba epok na jeden fold (wewnątrz pętli `for epoch in range(EPOCHS):` poniżej).
+EPOCHS = 10
+# Liczba podziałów w walidacji krzyżowej StratifiedKFold.
+N_SPLITS = 10
 
 def load_labels():
     labels = {}
@@ -71,16 +71,18 @@ if __name__ == '__main__':
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     device = "cpu"
-    model = CNNClassifier().to(device)
 
     criterion = nn.BCELoss()
-    optimizer = optim.Adam(model.parameters(), lr=0.001)
 
     X = list(labels.keys())
     y = list(labels.values())
 
-    skf = StratifiedKFold(n_splits=10, shuffle=True, random_state=42)
+    skf = StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=42)
     for fold, (train_idx, val_idx) in enumerate(skf.split(X=X, y=y)):
+        # Każdy fold od świeżego modelu i optymalizatora (właściwy k-fold).
+        model = CNNClassifier().to(device)
+        optimizer = optim.Adam(model.parameters(), lr=0.001)
+
         print(f"Fold {fold}")
         # print(f"Train indexes: {train_idx}")
         # print(f"Test indexes: {val_idx}")
@@ -102,13 +104,18 @@ if __name__ == '__main__':
         train_loader = DataLoader(train_dataset, batch_size=32, sampler=train_sampler)
         eval_loader = DataLoader(val_dataset, batch_size=32, shuffle=False)
 
-        train_loss = train(model, train_loader, criterion, optimizer)
-        val_loss, val_acc = validate(model, eval_loader, criterion)
+        for epoch in range(EPOCHS):
+            train_loss = train(model, train_loader, criterion, optimizer)
+            val_loss, val_acc = validate(model, eval_loader, criterion)
+            print(
+                f"  Epoch {epoch + 1}/{EPOCHS} | "
+                f"Train Loss: {train_loss:.4f} | "
+                f"Val Loss: {val_loss:.4f}, Val Accuracy: {val_acc:.4f}"
+            )
 
-        print(f"Train Loss: {train_loss:.4f}")
-        print(f"Val Loss: {val_loss:.4f}, Val Accuracy: {val_acc:.4f}")
         with open("results.txt", "a") as output:
             output.write(f"Time: {datetime.now()}\n")
             output.write(f"Fold: {fold}\n")
-            output.write(f"Train Loss: {train_loss:.4f}\n")
-            output.write(f"Val Loss: {val_loss:.4f}, Val Accuracy: {val_acc:.4f}\n")
+            output.write(f"Epochs: {EPOCHS}\n")
+            output.write(f"Final Train Loss: {train_loss:.4f}\n")
+            output.write(f"Final Val Loss: {val_loss:.4f}, Final Val Accuracy: {val_acc:.4f}\n")
