@@ -18,6 +18,13 @@ from collections import Counter
 EPOCHS = 10
 # Liczba podziałów w walidacji krzyżowej StratifiedKFold.
 N_SPLITS = 3
+# Learning rate (punkt 2): mniejszy dla stabilniejszego treningu.
+LEARNING_RATE = 3e-4
+# Scheduler (ReduceLROnPlateau) pilnuje LR po val loss.
+SCHEDULER_FACTOR = 0.5
+SCHEDULER_PATIENCE = 2
+# Wariant #3: łatwy przełącznik oversamplingu.
+USE_OVERSAMPLING = True
 
 
 def _format_metrics_lines(metrics):
@@ -90,7 +97,8 @@ if __name__ == '__main__':
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     device = "cpu"
 
-    criterion = nn.BCELoss()
+    # Punkt 4: logity + BCEWithLogitsLoss (stabilniej niż Sigmoid + BCELoss).
+    criterion = nn.BCEWithLogitsLoss()
 
     X = list(labels.keys())
     y = list(labels.values())
@@ -99,7 +107,13 @@ if __name__ == '__main__':
     for fold, (train_idx, val_idx) in enumerate(skf.split(X=X, y=y)):
         # Każdy fold od świeżego modelu i optymalizatora (właściwy k-fold).
         model = CNNClassifier().to(device)
-        optimizer = optim.Adam(model.parameters(), lr=0.001)
+        optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
+        scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer,
+            mode="min",
+            factor=SCHEDULER_FACTOR,
+            patience=SCHEDULER_PATIENCE
+        )
 
         print(f"Fold {fold}")
         # print(f"Train indexes: {train_idx}")
@@ -119,7 +133,10 @@ if __name__ == '__main__':
             replacement=True
         )
 
-        train_loader = DataLoader(train_dataset, batch_size=32, sampler=train_sampler)
+        if USE_OVERSAMPLING:
+            train_loader = DataLoader(train_dataset, batch_size=32, sampler=train_sampler)
+        else:
+            train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True)
         eval_loader = DataLoader(val_dataset, batch_size=32, shuffle=False)
 
         for epoch in range(EPOCHS):
@@ -133,6 +150,7 @@ if __name__ == '__main__':
                 f"F1: {metrics['f1']:.4f}, "
                 f"BA: {metrics['balanced_accuracy']:.4f}"
             )
+            scheduler.step(val_loss)
 
         print(f"  Fold {fold} — ostatnia epoka (pełne metryki):")
         for line in _format_metrics_lines(metrics):

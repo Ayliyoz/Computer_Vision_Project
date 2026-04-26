@@ -28,8 +28,7 @@ class CNNClassifier(nn.Module):
             nn.Linear(128*50*50, 256),
             nn.ReLU(),
             nn.Dropout(0.5),
-            nn.Linear(256, 1),   # Binary output
-            nn.Sigmoid()
+            nn.Linear(256, 1),   # Binary logits output
         )
 
     def forward(self, x):
@@ -126,7 +125,8 @@ def validate(model, loader, criterion):
             loss = criterion(outputs, labels)
             running_loss += loss.item()
 
-            prob_chunks.append(outputs.detach().cpu().flatten())
+            probs = torch.sigmoid(outputs)
+            prob_chunks.append(probs.detach().cpu().flatten())
             label_chunks.append(labels.detach().cpu().flatten())
 
     if not prob_chunks:
