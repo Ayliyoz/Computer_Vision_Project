@@ -17,7 +17,25 @@ from collections import Counter
 # Liczba epok na jeden fold (wewnątrz pętli `for epoch in range(EPOCHS):` poniżej).
 EPOCHS = 10
 # Liczba podziałów w walidacji krzyżowej StratifiedKFold.
-N_SPLITS = 10
+N_SPLITS = 3
+
+
+def _format_metrics_lines(metrics):
+    """Zwraca listę linii tekstu do zapisu / wypisu (metryki binarne)."""
+    roc = metrics["roc_auc"]
+    pr = metrics["pr_auc"]
+    roc_s = f"{roc:.4f}" if roc is not None else "N/A"
+    pr_s = f"{pr:.4f}" if pr is not None else "N/A"
+    return [
+        f"Val Accuracy: {metrics['accuracy']:.4f}",
+        f"Balanced Accuracy: {metrics['balanced_accuracy']:.4f}",
+        f"Precision: {metrics['precision']:.4f}, Recall: {metrics['recall']:.4f}, "
+        f"Specificity: {metrics['specificity']:.4f}, F1: {metrics['f1']:.4f}",
+        f"Confusion TP={metrics['tp']} TN={metrics['tn']} FP={metrics['fp']} FN={metrics['fn']}",
+        f"ROC-AUC: {roc_s}",
+        f"PR-AUC (avg precision): {pr_s}",
+    ]
+
 
 def load_labels():
     labels = {}
@@ -45,10 +63,10 @@ def load_labels():
 if __name__ == '__main__':
     train_transform = transforms.Compose([
         transforms.Resize((400, 400)),
-        transforms.RandomHorizontalFlip(p=0.5),
-        transforms.RandomRotation(degrees=10),
-        transforms.RandomAffine(degrees=0, translate=(0.03, 0.03), scale=(0.95, 1.05)),
-        transforms.ColorJitter(brightness=0.15, contrast=0.15, saturation=0.1, hue=0.03),
+        transforms.RandomHorizontalFlip(p=0.3),
+        transforms.RandomRotation(degrees=4),
+        transforms.RandomAffine(degrees=0, translate=(0.01, 0.01), scale=(0.98, 1.02)),
+        transforms.ColorJitter(brightness=0.05, contrast=0.05, saturation=0.03, hue=0.01),
         transforms.ToTensor(),
         transforms.Normalize([0.5, 0.5, 0.5],
                             [0.5, 0.5, 0.5])
@@ -106,16 +124,26 @@ if __name__ == '__main__':
 
         for epoch in range(EPOCHS):
             train_loss = train(model, train_loader, criterion, optimizer)
-            val_loss, val_acc = validate(model, eval_loader, criterion)
+            val_loss, metrics = validate(model, eval_loader, criterion)
             print(
                 f"  Epoch {epoch + 1}/{EPOCHS} | "
                 f"Train Loss: {train_loss:.4f} | "
-                f"Val Loss: {val_loss:.4f}, Val Accuracy: {val_acc:.4f}"
+                f"Val Loss: {val_loss:.4f} | "
+                f"Acc: {metrics['accuracy']:.4f}, "
+                f"F1: {metrics['f1']:.4f}, "
+                f"BA: {metrics['balanced_accuracy']:.4f}"
             )
+
+        print(f"  Fold {fold} — ostatnia epoka (pełne metryki):")
+        for line in _format_metrics_lines(metrics):
+            print(f"    {line}")
 
         with open("results.txt", "a") as output:
             output.write(f"Time: {datetime.now()}\n")
             output.write(f"Fold: {fold}\n")
             output.write(f"Epochs: {EPOCHS}\n")
             output.write(f"Final Train Loss: {train_loss:.4f}\n")
-            output.write(f"Final Val Loss: {val_loss:.4f}, Final Val Accuracy: {val_acc:.4f}\n")
+            output.write(f"Final Val Loss: {val_loss:.4f}\n")
+            for line in _format_metrics_lines(metrics):
+                output.write(line + "\n")
+            output.write("---\n")
