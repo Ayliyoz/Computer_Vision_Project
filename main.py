@@ -14,16 +14,12 @@ from datetime import datetime
 from collections import Counter
 
 # --- Sterowanie treningiem (k-fold + epoki) ---
-# Liczba epok na jeden fold (wewnątrz pętli `for epoch in range(EPOCHS):` poniżej).
 EPOCHS = 10
-# Liczba podziałów w walidacji krzyżowej StratifiedKFold.
 N_SPLITS = 3
-# Learning rate (punkt 2): mniejszy dla stabilniejszego treningu.
 LEARNING_RATE = 3e-4
-# Scheduler (ReduceLROnPlateau) pilnuje LR po val loss.
+# Scheduler (ReduceLROnPlateau)
 SCHEDULER_FACTOR = 0.5
 SCHEDULER_PATIENCE = 2
-# Wariant #3: łatwy przełącznik oversamplingu.
 USE_OVERSAMPLING = True
 
 
