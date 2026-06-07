@@ -1,0 +1,72 @@
+Time: 2026-04-26 20:32:15.332093
+Fold: 0
+Epochs: 10
+Final Train Loss: 0.3038
+Final Val Loss: 0.3618
+Val Accuracy: 0.8730
+Balanced Accuracy: 0.6667
+Precision: 1.0000, Recall: 0.3333, Specificity: 1.0000, F1: 0.5000
+Confusion TP=4 TN=51 FP=0 FN=8
+ROC-AUC: 0.8709
+PR-AUC (avg precision): 0.8086
+---
+Time: 2026-04-26 20:33:45.387223
+Fold: 1
+Epochs: 10
+Final Train Loss: 0.2465
+Final Val Loss: 0.4261
+Val Accuracy: 0.7903
+Balanced Accuracy: 0.6230
+Precision: 0.4000, Recall: 0.3636, Specificity: 0.8824, F1: 0.3810
+Confusion TP=4 TN=45 FP=6 FN=7
+ROC-AUC: 0.7914
+PR-AUC (avg precision): 0.4795
+---
+Time: 2026-04-26 20:35:16.028376
+Fold: 2
+Epochs: 10
+Final Train Loss: 0.2833
+Final Val Loss: 0.3426
+Val Accuracy: 0.8226
+Balanced Accuracy: 0.8565
+Precision: 0.5000, Recall: 0.9091, Specificity: 0.8039, F1: 0.6452
+Confusion TP=10 TN=41 FP=10 FN=1
+ROC-AUC: 0.9109
+PR-AUC (avg precision): 0.6765
+---
+Time: 2026-04-26 20:38:08.006525
+Fold: 0
+Epochs: 10
+Final Train Loss: 0.4103
+Final Val Loss: 0.4178
+Val Accuracy: 0.7937
+Balanced Accuracy: 0.8088
+Precision: 0.4762, Recall: 0.8333, Specificity: 0.7843, F1: 0.6061
+Confusion TP=10 TN=40 FP=11 FN=2
+ROC-AUC: 0.8709
+PR-AUC (avg precision): 0.7944
+---
+Time: 2026-04-26 20:39:38.862311
+Fold: 1
+Epochs: 10
+Final Train Loss: 0.3734
+Final Val Loss: 0.5224
+Val Accuracy: 0.8226
+Balanced Accuracy: 0.7852
+Precision: 0.5000, Recall: 0.7273, Specificity: 0.8431, F1: 0.5926
+Confusion TP=8 TN=43 FP=8 FN=3
+ROC-AUC: 0.7576
+PR-AUC (avg precision): 0.4575
+---
+Time: 2026-04-26 20:41:10.396006
+Fold: 2
+Epochs: 10
+Final Train Loss: 0.3972
+Final Val Loss: 0.5412
+Val Accuracy: 0.7903
+Balanced Accuracy: 0.8369
+Precision: 0.4545, Recall: 0.9091, Specificity: 0.7647, F1: 0.6061
+Confusion TP=10 TN=39 FP=12 FN=1
+ROC-AUC: 0.8966
+PR-AUC (avg precision): 0.5807
+---

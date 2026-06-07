@@ -37,11 +37,11 @@ class CNNClassifier(nn.Module):
         return x
 
 
-def train(model, loader, criterion, optimizer):
+def train(model, loader, criterion, optimizer, device=None):
     model.train()
     running_loss = 0.0
-    device = torchdevice("cuda" if cuda.is_available() else "cpu")
-    device = "cpu"
+    if device is None:
+        device = torchdevice("cuda" if cuda.is_available() else "cpu")
 
     for images, labels in loader:
         images = images.to(device)
@@ -107,11 +107,11 @@ def _binary_metrics_from_arrays(y_true, y_prob, threshold=0.5):
     }
 
 
-def validate(model, loader, criterion):
+def validate(model, loader, criterion, device=None):
     model.eval()
     running_loss = 0.0
-    device = torchdevice("cuda" if cuda.is_available() else "cpu")
-    device = "cpu"
+    if device is None:
+        device = torchdevice("cuda" if cuda.is_available() else "cpu")
 
     prob_chunks = []
     label_chunks = []

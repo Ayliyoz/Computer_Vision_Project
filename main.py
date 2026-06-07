@@ -1,3 +1,4 @@
+import csv
 import os
 from dataholder import DataHolder
 import torch
@@ -8,7 +9,8 @@ from torch.utils.data import DataLoader, Subset, WeightedRandomSampler
 import numpy as np
 from math import floor
 import re
-from cnn_classifier import CNNClassifier, train, validate
+from cnn_classifier import train, validate
+from models import MODEL_NAMES, create_model, get_model_settings
 from sklearn.model_selection import StratifiedKFold
 from datetime import datetime
 from collections import Counter
@@ -21,6 +23,63 @@ LEARNING_RATE = 3e-4
 SCHEDULER_FACTOR = 0.5
 SCHEDULER_PATIENCE = 2
 USE_OVERSAMPLING = True
+# Normalizacja ImageNet — wymagana dla pretrained backbone'ów.
+IMAGENET_MEAN = [0.485, 0.456, 0.406]
+IMAGENET_STD = [0.229, 0.224, 0.225]
+RESULTS_CSV = "results.csv"
+
+RESULT_CSV_FIELDNAMES = [
+    "time",
+    "model",
+    "fold",
+    "epochs",
+    "final_train_loss",
+    "final_val_loss",
+    "accuracy",
+    "balanced_accuracy",
+    "precision",
+    "recall",
+    "specificity",
+    "f1",
+    "tp",
+    "tn",
+    "fp",
+    "fn",
+    "roc_auc",
+    "pr_auc",
+]
+
+
+def _metrics_to_csv_row(model_name, fold, train_loss, val_loss, metrics):
+    return {
+        "time": datetime.now().isoformat(sep=" ", timespec="seconds"),
+        "model": model_name,
+        "fold": fold,
+        "epochs": EPOCHS,
+        "final_train_loss": f"{train_loss:.4f}",
+        "final_val_loss": f"{val_loss:.4f}",
+        "accuracy": f"{metrics['accuracy']:.4f}",
+        "balanced_accuracy": f"{metrics['balanced_accuracy']:.4f}",
+        "precision": f"{metrics['precision']:.4f}",
+        "recall": f"{metrics['recall']:.4f}",
+        "specificity": f"{metrics['specificity']:.4f}",
+        "f1": f"{metrics['f1']:.4f}",
+        "tp": metrics["tp"],
+        "tn": metrics["tn"],
+        "fp": metrics["fp"],
+        "fn": metrics["fn"],
+        "roc_auc": "" if metrics["roc_auc"] is None else f"{metrics['roc_auc']:.4f}",
+        "pr_auc": "" if metrics["pr_auc"] is None else f"{metrics['pr_auc']:.4f}",
+    }
+
+
+def _append_result_row(row):
+    write_header = not os.path.exists(RESULTS_CSV)
+    with open(RESULTS_CSV, "a", newline="", encoding="utf-8") as output:
+        writer = csv.DictWriter(output, fieldnames=RESULT_CSV_FIELDNAMES)
+        if write_header:
+            writer.writeheader()
+        writer.writerow(row)
 
 
 def _format_metrics_lines(metrics):
@@ -38,6 +97,22 @@ def _format_metrics_lines(metrics):
         f"ROC-AUC: {roc_s}",
         f"PR-AUC (avg precision): {pr_s}",
     ]
+
+
+def _build_transforms(image_size, train=True):
+    steps = [transforms.Resize((image_size, image_size))]
+    if train:
+        steps.extend([
+            transforms.RandomHorizontalFlip(p=0.3),
+            transforms.RandomRotation(degrees=4),
+            transforms.RandomAffine(degrees=0, translate=(0.01, 0.01), scale=(0.98, 1.02)),
+            transforms.ColorJitter(brightness=0.05, contrast=0.05, saturation=0.03, hue=0.01),
+        ])
+    steps.extend([
+        transforms.ToTensor(),
+        transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
+    ])
+    return transforms.Compose(steps)
 
 
 def load_labels():
@@ -64,34 +139,10 @@ def load_labels():
 
 
 if __name__ == '__main__':
-    train_transform = transforms.Compose([
-        transforms.Resize((400, 400)),
-        transforms.RandomHorizontalFlip(p=0.3),
-        transforms.RandomRotation(degrees=4),
-        transforms.RandomAffine(degrees=0, translate=(0.01, 0.01), scale=(0.98, 1.02)),
-        transforms.ColorJitter(brightness=0.05, contrast=0.05, saturation=0.03, hue=0.01),
-        transforms.ToTensor(),
-        transforms.Normalize([0.5, 0.5, 0.5],
-                            [0.5, 0.5, 0.5])
-    ])
-
-    val_transform = transforms.Compose([
-        transforms.Resize((400, 400)),
-        transforms.ToTensor(),
-        transforms.Normalize([0.5, 0.5, 0.5],
-                            [0.5, 0.5, 0.5])
-    ])
-
     labels = load_labels()
-    train_base_dataset = DataHolder(image_dir=os.path.join("archive", "fruits"),
-                                    label_map=labels,
-                                    transform=train_transform)
-    val_base_dataset = DataHolder(image_dir=os.path.join("archive", "fruits"),
-                                  label_map=labels,
-                                  transform=val_transform)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    device = "cpu"
+    print(f"Device: {device}", flush=True)
 
     # Punkt 4: logity + BCEWithLogitsLoss (stabilniej niż Sigmoid + BCELoss).
     criterion = nn.BCEWithLogitsLoss()
@@ -100,64 +151,78 @@ if __name__ == '__main__':
     y = list(labels.values())
 
     skf = StratifiedKFold(n_splits=N_SPLITS, shuffle=True, random_state=42)
-    for fold, (train_idx, val_idx) in enumerate(skf.split(X=X, y=y)):
-        # Każdy fold od świeżego modelu i optymalizatora (właściwy k-fold).
-        model = CNNClassifier().to(device)
-        optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
-        scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-            optimizer,
-            mode="min",
-            factor=SCHEDULER_FACTOR,
-            patience=SCHEDULER_PATIENCE
+    for model_name in MODEL_NAMES:
+        settings = get_model_settings(model_name)
+        image_size = settings["image_size"]
+        batch_size = settings["batch_size"]
+        print(
+            f"\n=== Model: {model_name} | input {image_size}x{image_size} | batch {batch_size} ===",
+            flush=True,
         )
 
-        print(f"Fold {fold}")
-        # print(f"Train indexes: {train_idx}")
-        # print(f"Test indexes: {val_idx}")
-
-        train_dataset = Subset(train_base_dataset, train_idx)
-        val_dataset = Subset(val_base_dataset, val_idx)
-
-        # Oversampling klas rzadkich: wagi probek odwrotnie proporcjonalne do liczby probek w klasie.
-        train_labels = [int(y[i]) for i in train_idx]
-        class_counts = Counter(train_labels)
-        sample_weights = [1.0 / class_counts[label] for label in train_labels]
-        sample_weights = torch.DoubleTensor(sample_weights)
-        train_sampler = WeightedRandomSampler(
-            weights=sample_weights,
-            num_samples=len(sample_weights),
-            replacement=True
+        train_transform = _build_transforms(image_size, train=True)
+        val_transform = _build_transforms(image_size, train=False)
+        train_base_dataset = DataHolder(
+            image_dir=os.path.join("archive", "fruits"),
+            label_map=labels,
+            transform=train_transform,
+        )
+        val_base_dataset = DataHolder(
+            image_dir=os.path.join("archive", "fruits"),
+            label_map=labels,
+            transform=val_transform,
         )
 
-        if USE_OVERSAMPLING:
-            train_loader = DataLoader(train_dataset, batch_size=32, sampler=train_sampler)
-        else:
-            train_loader = DataLoader(train_dataset, batch_size=32, shuffle=True)
-        eval_loader = DataLoader(val_dataset, batch_size=32, shuffle=False)
-
-        for epoch in range(EPOCHS):
-            train_loss = train(model, train_loader, criterion, optimizer)
-            val_loss, metrics = validate(model, eval_loader, criterion)
-            print(
-                f"  Epoch {epoch + 1}/{EPOCHS} | "
-                f"Train Loss: {train_loss:.4f} | "
-                f"Val Loss: {val_loss:.4f} | "
-                f"Acc: {metrics['accuracy']:.4f}, "
-                f"F1: {metrics['f1']:.4f}, "
-                f"BA: {metrics['balanced_accuracy']:.4f}"
+        for fold, (train_idx, val_idx) in enumerate(skf.split(X=X, y=y)):
+            print(f"Fold {fold} — ładowanie modelu...", flush=True)
+            model = create_model(model_name).to(device)
+            print(f"Fold {fold} — start treningu", flush=True)
+            optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
+            scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+                optimizer,
+                mode="min",
+                factor=SCHEDULER_FACTOR,
+                patience=SCHEDULER_PATIENCE
             )
-            scheduler.step(val_loss)
 
-        print(f"  Fold {fold} — ostatnia epoka (pełne metryki):")
-        for line in _format_metrics_lines(metrics):
-            print(f"    {line}")
+            train_dataset = Subset(train_base_dataset, train_idx)
+            val_dataset = Subset(val_base_dataset, val_idx)
 
-        with open("results.txt", "a") as output:
-            output.write(f"Time: {datetime.now()}\n")
-            output.write(f"Fold: {fold}\n")
-            output.write(f"Epochs: {EPOCHS}\n")
-            output.write(f"Final Train Loss: {train_loss:.4f}\n")
-            output.write(f"Final Val Loss: {val_loss:.4f}\n")
+            # Oversampling klas rzadkich: wagi probek odwrotnie proporcjonalne do liczby probek w klasie.
+            train_labels = [int(y[i]) for i in train_idx]
+            class_counts = Counter(train_labels)
+            sample_weights = [1.0 / class_counts[label] for label in train_labels]
+            sample_weights = torch.DoubleTensor(sample_weights)
+            train_sampler = WeightedRandomSampler(
+                weights=sample_weights,
+                num_samples=len(sample_weights),
+                replacement=True
+            )
+
+            if USE_OVERSAMPLING:
+                train_loader = DataLoader(train_dataset, batch_size=batch_size, sampler=train_sampler)
+            else:
+                train_loader = DataLoader(train_dataset, batch_size=batch_size, shuffle=True)
+            eval_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
+
+            for epoch in range(EPOCHS):
+                train_loss = train(model, train_loader, criterion, optimizer, device=device)
+                val_loss, metrics = validate(model, eval_loader, criterion, device=device)
+                print(
+                    f"  Epoch {epoch + 1}/{EPOCHS} | "
+                    f"Train Loss: {train_loss:.4f} | "
+                    f"Val Loss: {val_loss:.4f} | "
+                    f"Acc: {metrics['accuracy']:.4f}, "
+                    f"F1: {metrics['f1']:.4f}, "
+                    f"BA: {metrics['balanced_accuracy']:.4f}",
+                    flush=True,
+                )
+                scheduler.step(val_loss)
+
+            print(f"  Fold {fold} — ostatnia epoka (pełne metryki):")
             for line in _format_metrics_lines(metrics):
-                output.write(line + "\n")
-            output.write("---\n")
+                print(f"    {line}")
+
+            _append_result_row(
+                _metrics_to_csv_row(model_name, fold, train_loss, val_loss, metrics)
+            )
