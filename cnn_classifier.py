@@ -12,15 +12,15 @@ class CNNClassifier(nn.Module):
         self.features = nn.Sequential(
             nn.Conv2d(3, 32, kernel_size=3, padding=1),
             nn.ReLU(),
-            nn.MaxPool2d(2),  # 400 -> 200
+            nn.MaxPool2d(2),
 
             nn.Conv2d(32, 64, kernel_size=3, padding=1),
             nn.ReLU(),
-            nn.MaxPool2d(2),  # 200 -> 100
+            nn.MaxPool2d(2),
 
             nn.Conv2d(64, 128, kernel_size=3, padding=1),
             nn.ReLU(),
-            nn.MaxPool2d(2),  # 100 -> 50
+            nn.MaxPool2d(2),
         )
 
         self.classifier = nn.Sequential(
@@ -28,7 +28,7 @@ class CNNClassifier(nn.Module):
             nn.Linear(128*50*50, 256),
             nn.ReLU(),
             nn.Dropout(0.5),
-            nn.Linear(256, 1),   # Binary logits output
+            nn.Linear(256, 1),
         )
 
     def forward(self, x):
@@ -59,7 +59,6 @@ def train(model, loader, criterion, optimizer, device=None):
 
 
 def _binary_metrics_from_arrays(y_true, y_prob, threshold=0.5):
-    """y_true, y_prob: 1D numpy arrays, values 0/1 and probabilities in [0,1]."""
     y_true = y_true.astype(np.float64).ravel()
     y_prob = y_prob.astype(np.float64).ravel()
     y_pred = (y_prob >= threshold).astype(np.float64)
@@ -72,10 +71,7 @@ def _binary_metrics_from_arrays(y_true, y_prob, threshold=0.5):
     precision = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     recall = tp / (tp + fn) if (tp + fn) > 0 else 0.0
     specificity = tn / (tn + fp) if (tn + fp) > 0 else 0.0
-    if precision + recall > 0:
-        f1 = 2 * precision * recall / (precision + recall)
-    else:
-        f1 = 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
     balanced_accuracy = 0.5 * (recall + specificity)
     accuracy = (tp + tn) / len(y_true) if len(y_true) > 0 else 0.0
 

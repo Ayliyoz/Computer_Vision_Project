@@ -4,10 +4,8 @@ from dataholder import DataHolder
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torchvision import datasets, transforms
+from torchvision import transforms
 from torch.utils.data import DataLoader, Subset, WeightedRandomSampler
-import numpy as np
-from math import floor
 import re
 from cnn_classifier import train, validate
 from models import MODEL_NAMES, create_model, get_model_settings
@@ -15,15 +13,14 @@ from sklearn.model_selection import StratifiedKFold
 from datetime import datetime
 from collections import Counter
 
-# --- Sterowanie treningiem (k-fold + epoki) ---
 EPOCHS = 10
 N_SPLITS = 3
 LEARNING_RATE = 3e-4
-# Scheduler (ReduceLROnPlateau)
+
 SCHEDULER_FACTOR = 0.5
 SCHEDULER_PATIENCE = 2
 USE_OVERSAMPLING = True
-# Normalizacja ImageNet — wymagana dla pretrained backbone'ów.
+
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
 RESULTS_CSV = "results.csv"
@@ -83,7 +80,6 @@ def _append_result_row(row):
 
 
 def _format_metrics_lines(metrics):
-    """Zwraca listę linii tekstu do zapisu / wypisu (metryki binarne)."""
     roc = metrics["roc_auc"]
     pr = metrics["pr_auc"]
     roc_s = f"{roc:.4f}" if roc is not None else "N/A"
@@ -132,7 +128,6 @@ def load_labels():
                 print("SOMETHING'S FUCKED")
                 exit()
             label = search.group(1)
-            # print(f"Datapoint: {datapoint} has label: {label}")
             labels[datapoint + ".png"] = label
     return labels
 
@@ -144,7 +139,6 @@ if __name__ == '__main__':
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device}", flush=True)
 
-    # Punkt 4: logity + BCEWithLogitsLoss (stabilniej niż Sigmoid + BCELoss).
     criterion = nn.BCEWithLogitsLoss()
 
     X = list(labels.keys())
@@ -188,7 +182,6 @@ if __name__ == '__main__':
             train_dataset = Subset(train_base_dataset, train_idx)
             val_dataset = Subset(val_base_dataset, val_idx)
 
-            # Oversampling klas rzadkich: wagi probek odwrotnie proporcjonalne do liczby probek w klasie.
             train_labels = [int(y[i]) for i in train_idx]
             class_counts = Counter(train_labels)
             sample_weights = [1.0 / class_counts[label] for label in train_labels]

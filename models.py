@@ -12,7 +12,6 @@ from cnn_classifier import CNNClassifier
 
 MODEL_NAMES = ("custom_cnn", "resnet18", "efficientnet_b0", "mobilenet_v3_small")
 
-# Pretrained backbone'y trenowano na 224x224 — 400x400 drastycznie spowalnia forward pass.
 MODEL_SETTINGS = {
     "custom_cnn": {"image_size": 400, "batch_size": 32},
     "resnet18": {"image_size": 224, "batch_size": 16},
